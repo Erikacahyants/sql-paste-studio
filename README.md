@@ -41,6 +41,68 @@ Kolom sensitif otomatis dipilih berdasarkan nama header seperti `no`, `nomor`, `
 
 Periksa header dan kolom yang tidak dipilih sebelum mengirim hasil ke AI. Fitur ini mengolah data di server aplikasi tanpa menyimpannya ke file/database atau mengirimnya ke AI. Alias berlaku untuk input saat ini dan tidak memakai mapping pemulihan SQL. Gunakan **Hapus input hasil query** untuk membersihkan input sesi.
 
+## Penjelasan SQL / Shell Script
+
+Tab **Penjelasan SQL / Shell Script** menerima paste atau upload file UTF-8
+(`.sql`, `.hql`, `.sh`, `.bash`, `.txt`; maksimal 200.000 karakter). Pilih dialek
+Hive, Impala, Spark, atau SQL umum, lalu klik **Analisis script**. Jenis input
+dideteksi otomatis dan dapat dikoreksi manual.
+
+Hasil mencakup ringkasan bahasa Indonesia, source/target, directed graph,
+tahapan sesuai urutan kode, transformasi, efek perubahan/penghapusan data,
+parameter runtime, dependencies, detail command, dan download JSON. Klik
+referensi baris pada temuan untuk menuju kode asli. Rentang baris SQL menunjuk
+statement asal; rentang Bash menunjuk command atau blok asal, bukan posisi
+kolom AST yang diperkirakan. Hasil lama disembunyikan ketika input berubah.
+
+Implementasi terpisah:
+
+- `script_analyzer.py`: fungsi `analyze_script(source, dialect="hive", input_type="auto")`,
+  tanpa import Streamlit. Menghasilkan dictionary yang dapat diserialisasi JSON.
+- `explanation_ui.py`: input, presentasi temuan, Graphviz, dan navigasi baris.
+- `operation_dictionary.json`: deskripsi bahasa Indonesia dan kategori efek operasi.
+  Tambahkan key command dengan `description`, `effect`, dan opsional `paths`
+  (`source`, `target`, `transfer`) untuk command sederhana dengan argumen path.
+  Normalisasi `hadoop fs` memakai key `hdfs dfs`. Command dengan aturan argumen
+  khusus tetap membutuhkan penanganan parser; kamus tidak menebak semantik syntax baru.
+
+SQL memakai [AST SQLGlot](https://sqlglot.com/) dan resolusi scope untuk lineage
+tabel (termasuk CTE, subquery, UNION, dan referensi baca ke target sendiri).
+Impala dianalisis dengan grammar Hive pada parser utama. SQLFluff menjadi fallback
+sintaks/referensi dengan **raw templater**, tanpa menjalankan Jinja atau macro.
+Fallback tidak mengklaim peran source/target yang belum terverifikasi. SQLLineage
+tidak menjadi dependency MVP karena lineage tabel sudah diturunkan dari AST yang
+sama dengan deteksi efek operasi.
+
+Bash memakai [Tree-sitter](https://tree-sitter.github.io/py-tree-sitter/).
+Ekstraksi SQL mencakup `-e`, `-q`, `--execute=`, `--query=`, serta heredoc langsung
+ke Hive, Beeline, Impala Shell, dan Spark SQL. Kutip tunggal dan heredoc berquoted
+tidak diinterpolasi sebagai variabel shell. Assignment literal dan interpolasi
+sederhana didukung; parameter `$1`, environment yang tidak tersedia, substitusi
+command, ekspansi kompleks, atau nilai multiline yang diinterpolasi tetap ditandai
+**Tidak dapat dipastikan**. Assignment di cabang/loop tidak dianggap pasti berlaku
+setelah blok selesai. File `-f`, script lain, dan aplikasi `spark-submit` dicatat
+sebagai dependency; tidak dibuka otomatis.
+
+Analisis menerangkan **maksud kode, bukan keberhasilan eksekusi**. Cabang, loop,
+fungsi, pipeline, dynamic SQL, command yang belum dikenal, dan syntax yang gagal
+diparse diberi catatan ketidakpastian. Garis putus-putus pada grafik menunjukkan
+nilai atau jalur eksekusi belum pasti. File wildcard tidak diekspansi, filesystem
+tidak diperiksa, efek UDF/script eksternal tidak diasumsikan, dan fungsi shell
+tidak dievaluasi. Grafik adalah lineage tingkat statement, bukan rencana eksekusi
+engine atau lineage per kolom. `LOCATION` adalah lokasi objek, bukan otomatis
+klaim perpindahan data.
+
+Tidak ada SQL, shell, SSH, atau Spark yang dijalankan. Tidak ada pengiriman kode
+ke AI/layanan eksternal. Seluruh analisis berjalan di proses aplikasi; untuk
+pemrosesan sepenuhnya di komputer sendiri jalankan Streamlit secara lokal.
+
+Test analyzer dan integrasi UI:
+
+```bash
+python -m pytest tests/test_script_analyzer.py tests/test_explanation_ui.py -q
+```
+
 ## Jalankan lokal
 
 Pastikan Python 3.10+ telah terpasang.

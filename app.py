@@ -4,6 +4,7 @@ from __future__ import annotations
 import streamlit as st
 from masking import mask_text, restore_text
 from result_masking import parse_result, mask_result, detect_sensitive_columns
+from explanation_ui import render_explanation
 
 from formatter import (
     format_schema_sql,
@@ -46,7 +47,7 @@ st.markdown(
     </style>
     <div class="hero">
       <h1>BDE Tools</h1>
-      <p>Buat SQL, rapikan schema, atau samarkan data sebelum dibagikan.</p>
+      <p>For SQL, ShellScript, and Masking.</p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -103,7 +104,10 @@ def show_errors(errors: list[str]) -> None:
         st.error(f"Ada {len(errors) - 8} masalah lain. Periksa input dan pratinjau kolom.")
 
 
-tab_schema, tab_hive, tab_masking, tab_results, tab_help = st.tabs(["Buat SQL", "Rapikan SQL Hive", "Masking SQL / Script", "Masking Hasil Query", "Panduan"])
+tab_schema, tab_hive, tab_masking, tab_results, tab_explanation, tab_help = st.tabs(["Buat SQL", "Rapikan SQL Hive", "Masking SQL / Script", "Masking Hasil Query", "Penjelasan SQL / Shell Script", "Panduan"])
+
+with tab_explanation:
+    render_explanation()
 
 with tab_schema:
     left, right = st.columns([1, 1], gap="large")
@@ -331,10 +335,10 @@ with tab_help:
 **Rapikan SQL Hive:** paste `CREATE VIEW ... AS SELECT`, `CREATE TABLE` / `SHOW CREATE TABLE`, atau hasil `DESCRIBE` dari Hive/Beeline. Tabel `createtab_stmt` hasil copy Hive akan dibuka. Nama VIEW/TABLE dan tabel sumber pada `FROM` ditampilkan. Ekspresi `CAST(TRIM(...))` dan `TO_DATE(...)` dibaca, lalu SQL view, STG, TXF, dan SRI ditampilkan.
 
 **Masking SQL / Script:** paste SQL atau shell script. Database/tabel pada konteks SQL umum dan variabel seperti `DB_NAME` / `TABLE_NAME` diganti alias `DB_001` / `TABLE_001`. Masking IP dan SSH otomatis menyamarkan alamat IP serta user/host SSH. Tambahkan nilai yang belum terdeteksi, satu per baris. Penggantian literal bersifat case-sensitive dan juga berlaku di komentar/string. Salin blok hasil atau download script; mapping nama asli hanya ditampilkan di expander terpisah. Periksa hasil sebelum membagikan script.
-
+    `a
 SQL mengikuti gaya Hive/Impala. Periksa kembali hasil sebelum menjalankannya. Input diproses di server tempat aplikasi berjalan, jadi ikuti kebijakan perusahaan untuk data sensitif.
         """
     )
 
 st.divider()
-st.caption("BDE Tools · Hanya menghasilkan teks SQL; tidak terhubung ke database.")
+st.caption("BDE Tools - Safe masking and SQL formatting · By Farhan")
