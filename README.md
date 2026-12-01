@@ -4,6 +4,10 @@ Aplikasi web **Streamlit** untuk menghasilkan tiga blok SQL **STG / TXF / SRI** 
 
 ## Fitur
 
+- Tombol **Debug SQL** di tab indentasi memeriksa sintaks dan format, menampilkan detail temuan beserta baris/kolom input asli. Pemeriksaan juga berjalan saat merapikan SQL. Pilih dialek yang sesuai; fitur ini tidak menjalankan query atau memvalidasi tabel/kolom terhadap database.
+
+- Tab **Rapikan Indentasi SQL** merapikan spasi, baris, dan indentasi query dengan pilihan 2 atau 4 spasi serta dialek Hive, Impala, Spark, atau SQL umum. Paste query lalu klik **Rapikan indentasi**; hasil bisa disalin atau di-download sebagai SQL. Sintaks yang belum terbaca menampilkan pesan untuk diperiksa.
+
 - Pemisah dikenali otomatis: `|`, `||`, `|@~`, TAB, koma, titik koma, dan baris baru. Tidak perlu memilih format input.
 - Paste satu baris header seperti `PERIODE|NO REK|SALDO` untuk langsung membuat STG, TXF, dan SRI dengan tipe `STRING`. Untuk membuat schema dari header, paste baris nama kolom saja.
 - Paste deklarasi seperti `PERIODE varchar(100)` dan `SALDO decimal(18,2)`, satu per baris atau dipisahkan koma. Nama tanpa tipe memakai `STRING`.

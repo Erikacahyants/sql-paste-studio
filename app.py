@@ -5,6 +5,7 @@ import streamlit as st
 from masking import mask_text, restore_text
 from result_masking import parse_result, mask_result, detect_sensitive_columns
 from explanation_ui import render_explanation
+from indentation_ui import render_indentation
 
 from formatter import (
     format_schema_sql,
@@ -104,7 +105,10 @@ def show_errors(errors: list[str]) -> None:
         st.error(f"Ada {len(errors) - 8} masalah lain. Periksa input dan pratinjau kolom.")
 
 
-tab_schema, tab_hive, tab_masking, tab_results, tab_explanation, tab_help = st.tabs(["Buat SQL", "Rapikan SQL Hive", "Masking SQL / Script", "Masking Hasil Query", "Penjelasan SQL / Shell Script", "Panduan"])
+tab_schema, tab_hive, tab_indent, tab_masking, tab_results, tab_explanation, tab_help = st.tabs(["Buat SQL", "Rapikan SQL Hive", "Rapikan Indentasi SQL", "Masking SQL / Script", "Masking Hasil Query", "Penjelasan SQL / Shell Script", "Panduan"])
+
+with tab_indent:
+    render_indentation()
 
 with tab_explanation:
     render_explanation()
@@ -286,6 +290,7 @@ with tab_results:
             st.session_state["query_results_text"] = ""
             st.session_state["query_results_columns"] = []
             st.session_state.pop("query_results_headers", None)
+            st.session_state.pop("query_results_masked", None)
             st.rerun()
         result_raw = st.text_area("Hasil query dari Impala", key="query_results_text", height=240,
                                   placeholder="nama\tno_rekening\tsaldo\nBudi\t0012345678\t150000")
@@ -307,7 +312,13 @@ with tab_results:
                 st.caption(f"{len(result_rows)} baris data · {len(result_headers)} kolom. Header dan kolom yang tidak dipilih tetap asli. Nilai berulang dalam satu kolom memakai alias yang sama; sel kosong tetap kosong.")
                 if chosen_columns and result_rows:
                     with results_right:
-                        masked_result = mask_result(result_headers, result_rows, [result_options.index(value) for value in chosen_columns])
+                        mask_key = (result_raw, tuple(chosen_columns))
+                        cached_result = st.session_state.get("query_results_masked")
+                        if cached_result is None or cached_result[0] != mask_key:
+                            cached_result = (mask_key, mask_result(result_headers, result_rows, [result_options.index(value) for value in chosen_columns]))
+                            st.session_state["query_results_masked"] = cached_result
+                        masked_result = cached_result[1]
+                        st.caption("Nilai disamarkan dengan huruf dan angka acak. Hasil tetap sama selama input dan pilihan kolom tidak berubah.")
                         st.caption("Salin lewat ikon di pojok kanan atas, atau download sebagai TSV.")
                         st.code(masked_result, language=None, wrap_lines=False)
                         st.download_button("Download TSV", data=masked_result, type="primary",
