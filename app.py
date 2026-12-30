@@ -279,8 +279,8 @@ with tab_masking:
             st.info("Paste query disini untuk otomatis mengembalikan nama database, tabel, dan nilai lain yang dimasking.")
 
 with tab_results:
-    st.subheader("Masking Hasil Query Impala")
-    st.caption("Paste hasil data beserta header. Kolom sensitif otomatis dipilih berdasarkan namanya; tambahkan atau lepas pilihan sesuai kebutuhan. Mendukung copy TAB, CSV, dan tabel dengan pemisah |.")
+    st.subheader("Masking Hasil Query / CSV")
+    st.caption("Paste tabel hasil query atau upload CSV. Pilih kolom sensitif, lalu download file yang sudah dimasking.")
     results_left, results_right = st.columns([1, 1], gap="large")
     with results_right:
         st.markdown("**2. Periksa & salin hasil**")
@@ -292,10 +292,26 @@ with tab_results:
             st.session_state.pop("query_results_headers", None)
             st.session_state.pop("query_results_masked", None)
             st.rerun()
+        uploaded_csv = st.file_uploader("Upload file CSV", type=["csv"], key="query_results_csv_upload")
         result_raw = st.text_area("Hasil query dari Impala", key="query_results_text", height=240,
                                   placeholder="nama\tno_rekening\tsaldo\nBudi\t0012345678\t150000")
         try:
-            result_headers, result_rows = parse_result(result_raw)
+            if uploaded_csv is not None:
+                if uploaded_csv.size > 20 * 1024 * 1024:
+                    raise ValueError("Ukuran CSV maksimal 20 MB.")
+                try:
+                    csv_text = uploaded_csv.getvalue().decode("utf-8-sig")
+                except UnicodeDecodeError as exc:
+                    raise ValueError("CSV harus memakai encoding UTF-8.") from exc
+                result_headers, result_rows = parse_result(csv_text, delimiter=",")
+                output_delimiter = ","
+                output_name = f"masked_{uploaded_csv.name.rsplit('.', 1)[0]}.csv"
+                output_mime = "text/csv"
+            else:
+                result_headers, result_rows = parse_result(result_raw)
+                output_delimiter = "\t"
+                output_name = "masked_results.tsv"
+                output_mime = "text/tab-separated-values"
         except ValueError as exc:
             st.error(str(exc))
         else:
@@ -309,20 +325,29 @@ with tab_results:
                     st.session_state["query_results_headers"] = list(result_headers)
                 st.caption(f"{len(detected_columns)} kolom otomatis dipilih dari nama header. Tambah atau hapus pilihan di bawah.")
                 chosen_columns = st.multiselect("Kolom sensitif yang disamarkan", result_options, key="query_results_columns")
-                st.caption(f"{len(result_rows)} baris data · {len(result_headers)} kolom. Header dan kolom yang tidak dipilih tetap asli. Nilai berulang dalam satu kolom memakai alias yang sama; sel kosong tetap kosong.")
+                masking_style = st.radio("Gaya nilai pengganti", ["Natural", "Alias acak"], horizontal=True,
+                                         help="Natural membuat nama palsu yang wajar dan angka baru dengan panjang/format yang sama.")
+                st.caption(f"{len(result_rows)} baris data · {len(result_headers)} kolom. Header dan kolom yang tidak dipilih tetap asli. Nilai berulang tetap memakai pengganti yang sama; sel kosong tetap kosong.")
                 if chosen_columns and result_rows:
                     with results_right:
-                        mask_key = (result_raw, tuple(chosen_columns))
+                        mask_key = (csv_text if uploaded_csv else result_raw,
+                                    uploaded_csv.name if uploaded_csv else "",
+                                    tuple(chosen_columns), masking_style)
                         cached_result = st.session_state.get("query_results_masked")
                         if cached_result is None or cached_result[0] != mask_key:
-                            cached_result = (mask_key, mask_result(result_headers, result_rows, [result_options.index(value) for value in chosen_columns]))
+                            cached_result = (mask_key, mask_result(
+                                result_headers, result_rows,
+                                [result_options.index(value) for value in chosen_columns],
+                                style="natural" if masking_style == "Natural" else "alias",
+                                delimiter=output_delimiter,
+                            ))
                             st.session_state["query_results_masked"] = cached_result
                         masked_result = cached_result[1]
-                        st.caption("Nilai disamarkan dengan huruf dan angka acak. Hasil tetap sama selama input dan pilihan kolom tidak berubah.")
-                        st.caption("Salin lewat ikon di pojok kanan atas, atau download sebagai TSV.")
+                        st.caption("Natural menjaga format angka dan membuat nama pengganti yang wajar. Hasil tetap sama selama input dan pilihan kolom tidak berubah.")
+                        st.caption("Salin lewat ikon di pojok kanan atas atau download file hasil masking.")
                         st.code(masked_result, language=None, wrap_lines=False)
-                        st.download_button("Download TSV", data=masked_result, type="primary",
-                                           file_name="masked_results.tsv", mime="text/tab-separated-values")
+                        st.download_button("Download CSV" if uploaded_csv else "Download TSV", data=masked_result, type="primary",
+                                           file_name=output_name, mime=output_mime)
                         st.caption("Periksa header dan kolom yang tidak dipilih sebelum dibagikan. Data diproses di server aplikasi; fitur ini tidak menyimpan data ke file/database atau mengirimnya ke AI. Alias data hanya berlaku untuk input ini.")
                 elif not result_rows:
                     with results_right:

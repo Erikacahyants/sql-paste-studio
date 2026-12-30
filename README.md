@@ -35,11 +35,13 @@ Masking path folder / file otomatis aktif: `/x/x/bot/s/f_147/tXLON_102` menjadi 
 
 Deteksi ini memakai heuristik, bukan parser SQL/shell lengkap. Nama dinamis, daftar tabel dengan koma, atau sintaks khusus dapat memerlukan input tambahan. Penggantian literal bersifat case-sensitive, mengikuti batas kata, dan berlaku juga dalam komentar/string. Password, private key, dan credential lain tidak otomatis dimasking; tambahkan nilai yang perlu disamarkan secara manual. Script hanya diproses sebagai teks, tidak dijalankan, dan tidak membuka koneksi SSH. Hasil ditujukan untuk dibagikan sebagai contoh, bukan langsung dijalankan.
 
-## Masking Hasil Query Impala
+## Masking Hasil Query / CSV
 
 Pemulihan alias SQL/script mendukung suffix underscore: `TABLE_001_test` menjadi nama tabel asli dengan `_test`, dan `PATH_001_test` menjadi path asli dengan `_test`. Huruf besar/kecil alias boleh berubah. Alias yang nomornya berbeda atau memakai prefix baru tidak ditebak.
 
-Tab **Masking Hasil Query** menerima hasil data (baris dan kolom), bukan SQL. Copy hasil Impala beserta header dalam format TAB, CSV, atau tabel `|`, lalu pilih **Kolom sensitif yang disamarkan**. Hanya isi kolom pilihan yang diganti alias; header dan kolom lain tetap asli. Nilai berulang dalam satu kolom mendapat alias yang sama, sel kosong tetap kosong, dan angka nol di depan tetap dipertahankan pada kolom yang tidak dipilih. Hasil tersedia untuk disalin atau di-download sebagai TSV.
+Tab **Masking Hasil Query** menerima hasil data (baris dan kolom), bukan SQL. Copy hasil Impala beserta header dalam format TAB, CSV, atau tabel `|`, atau upload CSV UTF-8 hingga 20 MB. Pilih **Kolom sensitif yang disamarkan**. Header dan kolom yang tidak dipilih tetap asli. Hasil paste tersedia sebagai TSV; CSV yang diupload dapat diunduh lagi sebagai CSV.
+
+Gaya **Natural** membuat nama pengganti yang tampak wajar dan angka acak dengan panjang serta pemisah desimal yang sama. Gaya **Alias acak** memakai token huruf/angka acak. Nilai berulang dalam kolom yang sama tetap memakai pengganti yang sama dan sel kosong tetap kosong.
 
 Kolom sensitif otomatis dipilih berdasarkan nama header seperti `no`, `nomor`, `number`, `key`, `cif`, `name`/`nama`, `address`/`alamat`, rekening, email, telepon, NIK, dan NPWP. Pilihan bisa ditambah atau dilepas manual dan dipertahankan selama header tidak berubah. Header baru memicu deteksi ulang; tombol **Pilih ulang hasil deteksi otomatis** mengembalikan pilihan otomatis. Deteksi ini hanya berdasarkan nama kolom, bukan jaminan semua data sensitif terdeteksi.
 

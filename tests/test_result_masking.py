@@ -1,4 +1,5 @@
 import sys
+import re
 from pathlib import Path
 
 import pytest
@@ -32,9 +33,12 @@ def test_detection_leaves_ordinary_measure_columns_unselected():
 
 def test_selected_columns_repeated_values_and_leading_zeroes():
     headers, rows = parse_result('name\taccount\tamount\nBudi\t00123\t100\nBudi\t00456\t200')
-    output = mask_result(headers, rows, [0])
-    assert output == ('name\taccount\tamount\nCOL_001_VALUE_001\t00123\t100\n'
-                      'COL_001_VALUE_001\t00456\t200\n')
+    output = mask_result(headers, rows, [0], style='alias')
+    masked_headers, masked_rows = parse_result(output)
+    alias = masked_rows[0][0]
+    assert re.fullmatch(r'[A-Za-z][A-Za-z0-9]{11}', alias)
+    assert masked_headers == headers
+    assert masked_rows == [[alias, '00123', '100'], [alias, '00456', '200']]
     assert 'Budi' not in output
 
 
@@ -47,9 +51,14 @@ def test_impala_ascii_and_markdown_tables():
 def test_csv_quoted_newlines_and_empty_cells():
     headers, rows = parse_result('name,note,amount\nBudi,"a,b\nc",\nSari,,001')
     assert rows == [['Budi', 'a,b\nc', ''], ['Sari', '', '001']]
-    output = mask_result(headers, rows, [0, 1])
-    assert parse_result(output)[1] == [
-        ['COL_001_VALUE_001', 'COL_002_VALUE_001', ''], ['COL_001_VALUE_002', '', '001']]
+    output = mask_result(headers, rows, [0, 1], style='alias')
+    masked = parse_result(output)[1]
+    assert masked[0][2] == ''
+    assert masked[1][1:] == ['', '001']
+    aliases = [masked[0][0], masked[0][1], masked[1][0]]
+    assert len(set(aliases)) == 3
+    assert all(re.fullmatch(r'[A-Za-z][A-Za-z0-9]{11}', alias) for alias in aliases)
+    assert not set(aliases) & {cell for row in rows for cell in row}
 
 
 def test_reject_misaligned_rows_and_missing_headers():
@@ -59,6 +68,10 @@ def test_reject_misaligned_rows_and_missing_headers():
         parse_result('name\t\nBudi\t01')
 
 
-def test_duplicate_headers_and_alias_collision():
-    headers, rows = parse_result('name\tname\nBudi\tCOL_001_VALUE_001')
-    assert mask_result(headers, rows, [0]) == 'name\tname\nCOL_001_VALUE_002\tCOL_001_VALUE_001\n'
+def test_duplicate_headers_and_alias_collision(monkeypatch):
+    choices = iter('a' * 12 + 'b' * 12 + 'c' * 12 + 'd' * 12)
+    monkeypatch.setattr('result_masking.secrets.choice', lambda alphabet: next(choices))
+    headers = ['a' * 12, 'a' * 12]
+    rows = [['Budi', 'b' * 12], ['Sari', 'unchanged']]
+    assert parse_result(mask_result(headers, rows, [0], style='alias')) == (
+        headers, [['c' * 12, 'b' * 12], ['d' * 12, 'unchanged']])
